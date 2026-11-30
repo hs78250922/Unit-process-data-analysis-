@@ -8,6 +8,15 @@ petrochemical **Unit 600**, built bottom-up from real process data.
 
 ## Quick start / شروع سریع
 
+**Windows (easiest) / ساده‌ترین راه در ویندوز:**
+```bat
+run.bat "C:\Users\...\data u600"   &REM ingest + dashboard
+run.bat                             &REM dashboard only
+```
+The batch file creates a virtual environment, installs requirements, ingests
+the data folder and opens the dashboard at http://127.0.0.1:8000.
+
+**Manual / دستی:**
 ```bash
 pip install -r requirements.txt
 
