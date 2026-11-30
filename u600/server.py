@@ -1,6 +1,7 @@
 """FastAPI server exposing every subsystem of the Unit 600 program."""
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -27,6 +28,7 @@ STATE: dict = {"store": None, "data_root": None, "kb": None, "manager": None,
 
 def init_state(data_root: str | None, db_path: str | None = None):
     from .config import Paths
+    data_root = data_root or os.environ.get("U600_DATA_ROOT")
     paths = Paths(root=Path(data_root or Path.cwd()))
     db = Path(db_path) if db_path else paths.db
     store = Store(db)
@@ -38,6 +40,7 @@ def init_state(data_root: str | None, db_path: str | None = None):
 
 class IngestBody(BaseModel):
     folder: str | None = None
+    documents_folder: str | None = None
 
 
 class TrainBody(BaseModel):
@@ -69,11 +72,39 @@ def index():
 
 @app.post("/ingest")
 def ingest(body: IngestBody = None):
-    folder = body.folder if body and body.folder else STATE.get("data_root")
-    if not folder:
-        raise HTTPException(400, "no data folder configured")
+    """Ingest the process-data folder and (optionally) a separate
+    process-documents folder. Both are scanned; process files land in the
+    DuckDB data tables and documents (json/md/docx/pdf) in the knowledge
+    core."""
+    folders = []
+    if body is not None:
+        for f in (body.folder, body.documents_folder):
+            if f and f.strip() and f not in folders:
+                folders.append(f.strip())
+    if not folders and STATE.get("data_root"):
+        folders = [STATE["data_root"]]
+    if not folders:
+        raise HTTPException(
+            400,
+            "مسیر پوشه داده وارد نشده است — در داشبورد مسیر پوشه را وارد کنید "
+            "یا هنگام اجرا پوشه را به run.bat بدهید.",
+        )
     store = STATE["store"]
-    return ingest_folder(folder, store)
+    total = {"folders": folders, "rows": 0, "chunks": 0,
+             "files_seen": 0, "errors": []}
+    for folder in folders:
+        if not Path(folder).exists():
+            total["errors"].append(f"folder not found: {folder}")
+            continue
+        stats = ingest_folder(folder, store)
+        total["rows"] += stats["rows"]
+        total["chunks"] += stats["chunks"]
+        total["files_seen"] += stats["files_seen"]
+        total["errors"].extend(stats["errors"])
+    STATE["data_root"] = folders[0]
+    STATE["kb"] = KnowledgeCore.from_store(store)
+    STATE["manager"] = ManagerAgent(store, STATE["kb"])
+    return total
 
 
 @app.post("/refresh")
