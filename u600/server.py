@@ -90,8 +90,11 @@ def ingest(body: IngestBody = None):
     folders = []
     if body is not None:
         for f in (body.folder, body.documents_folder):
-            if f and f.strip() and f not in folders:
-                folders.append(f.strip())
+            if not f:
+                continue
+            f = f.strip().strip('"').strip("'").strip()
+            if f and f not in folders:
+                folders.append(f)
     if not folders and STATE.get("data_root"):
         folders = [STATE["data_root"]]
     if not folders:
