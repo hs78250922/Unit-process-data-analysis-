@@ -54,17 +54,29 @@ def ingest_records(records, store: Store, log=print) -> dict:
             stats["errors"].append(f"{rec.path}: {exc}")
             log(f"  ! {Path(rec.path).name}: {exc}")
             continue
-        if isinstance(result, pd.DataFrame) and not result.empty:
-            _load_rows(result, rec, store, stats, log)
-        elif isinstance(result, list) and result:
-            _load_chunks(result, rec, store, stats, log)
+        try:
+            if isinstance(result, pd.DataFrame) and not result.empty:
+                _load_rows(result, rec, store, stats, log)
+            elif isinstance(result, list) and result:
+                _load_chunks(result, rec, store, stats, log)
+        except Exception as exc:
+            stats["errors"].append(f"{rec.path}: {exc}")
+            log(f"  ! {Path(rec.path).name}: skipped ({exc})")
+            continue
     return stats
 
 
 def ingest_folder(root, store: Store, log=print) -> dict:
     """Scan a data folder and load every recognisable file into the store."""
     t0 = time.time()
-    records = scan_folder(root)
+    stats = {"files_seen": 0, "rows": 0, "chunks": 0, "errors": []}
+    try:
+        records = scan_folder(root)
+    except Exception as exc:
+        stats["errors"].append(f"scan {root}: {exc}")
+        log(f"  ! scanning failed: {exc}")
+        stats["seconds"] = round(time.time() - t0, 1)
+        return stats
     stats = ingest_records(records, store, log=log)
     stats["summary"] = scan_summary(records)
     stats["seconds"] = round(time.time() - t0, 1)

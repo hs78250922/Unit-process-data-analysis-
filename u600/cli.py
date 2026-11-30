@@ -64,7 +64,14 @@ def main(argv=None) -> int:
         import uvicorn
         from .server import init_state
         init_state(None, args.db)
-        uvicorn.run("u600.server:app", host="127.0.0.1", port=8000, log_level="info")
+        try:
+            uvicorn.run("u600.server:app", host="127.0.0.1", port=8000,
+                        log_level="info")
+        except OSError as exc:
+            print("\n[ERROR] server could not start:", exc)
+            print("\u067e\u0648\u0631\u062a 8000 \u0627\u0634\u063a\u0627\u0644 \u0627\u0633\u062a \u2014 \u0627\u062d\u062a\u0645\u0627\u0644\u0627\u064b \u0646\u0633\u062e\u0647 \u0642\u0628\u0644\u06cc \u0647\u0645\u0648\u0646 \u0628\u0631\u0646\u0627\u0645\u0647 \u062f\u0631 \u062d\u0627\u0644 \u0627\u062c\u0631\u0627\u0633\u062a.")
+            print("\u067e\u0646\u062c\u0631\u0647 \u0642\u0628\u0644\u06cc \u0631\u0627 \u0628\u0628\u0646\u062f\u06cc\u062f \u06cc\u0627 \u062f\u0631 Task Manager \u067e\u0631\u0648\u0633\u0633 python.exe \u0631\u0627 \u0628\u0628\u0646\u062f\u06cc\u062f\u060c \u0628\u0639\u062f \u062f\u0648\u0628\u0627\u0631\u0647 run.bat \u0631\u0627 \u0627\u062c\u0631\u0627 \u06a9\u0646\u06cc\u062f.")
+            return 1
         return 0
 
     store = _open_store(args)
@@ -123,4 +130,20 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print("\nstopped.")
+        sys.exit(0)
+    except SystemExit:
+        raise
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        print("\n[ERROR]", exc)
+        print("\u062e\u0637\u0627 \u0631\u062e \u062f\u0627\u062f \u2014 \u0644\u0637\u0641\u0627\u064b \u0627\u06cc\u0646 \u067e\u06cc\u0627\u0645 \u0648 traceback \u0628\u0627\u0644\u0627 \u0631\u0627 \u0627\u0631\u0633\u0627\u0644 \u06a9\u0646\u06cc\u062f.")
+        try:
+            input("Press Enter to close...")
+        except EOFError:
+            pass
+        sys.exit(1)
