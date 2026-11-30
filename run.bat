@@ -21,6 +21,15 @@ if errorlevel 1 (
     exit /b 1
 )
 
+python -c "import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)" >nul 2>nul
+if errorlevel 1 (
+    for /f "tokens=*" %%V in ('python -c "import sys; print(sys.version)"') do echo [ERROR] Python too old: %%V
+    echo         This program needs Python 3.10 or newer.
+    echo         نسخهٔ پایتون قدیمی است — Python 3.10 یا جدیدتر از python.org نصب کنید.
+    pause
+    exit /b 1
+)
+
 if not exist ".venv\Scripts\python.exe" (
     echo [1/5] Creating virtual environment .venv ...
     python -m venv .venv
@@ -33,14 +42,32 @@ if not exist ".venv\Scripts\python.exe" (
 
 call ".venv\Scripts\activate.bat"
 
-echo [2/5] Installing requirements ...
-python -m pip install --quiet --upgrade pip
-python -m pip install --quiet -r requirements.txt
+python -c "import pandas, duckdb, fastapi, uvicorn, openpyxl" >nul 2>nul
+if errorlevel 1 (
+    echo [2/5] Installing requirements - this can take a few minutes ...
+    python -m pip install --upgrade pip
+    if errorlevel 1 (
+        echo [ERROR] pip itself failed to upgrade - check internet connection.
+        pause
+        exit /b 1
+    )
+    python -m pip install -r requirements.txt
+    if errorlevel 1 (
+        echo.
+        echo [ERROR] Library installation FAILED - read the red/error lines above.
+        echo         نصب کتابخانه‌ها ناموفق بود — متن خطای بالای همین پیام را کپی و ارسال کنید.
+        echo         Common causes: no internet, company proxy, or old Python version.
+        echo.
+        pause
+        exit /b 1
+    )
+) else (
+    echo [2/5] Libraries already installed - skipping pip.
+)
 
 python -c "import pandas, duckdb, fastapi, uvicorn, openpyxl" >nul 2>nul
 if errorlevel 1 (
-    echo [ERROR] Some required libraries are missing or failed to install.
-    echo         Check your internet connection, then run run.bat again.
+    echo [ERROR] Libraries still missing after installation - send the messages above.
     pause
     exit /b 1
 )
