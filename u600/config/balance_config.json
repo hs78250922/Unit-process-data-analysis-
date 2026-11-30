@@ -1,0 +1,12 @@
+{
+  "unit_mass_balance": {
+    "inputs": ["FIC-60001", "FIC-60002", "FIC-60003"],
+    "outputs": ["FIC-60010", "FIC-60011"],
+    "tolerance_pct": 5.0
+  },
+  "energy_balance": {
+    "duty_inputs": ["FI-60020"],
+    "duty_outputs": ["FI-60021", "FI-60022"],
+    "tolerance_pct": 10.0
+  }
+}
