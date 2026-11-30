@@ -27,9 +27,19 @@
   <button onclick="call('/anomalies')">گزارش ناهنجاری</button>
   <button onclick="call('/balances')">موازنه جرم و انرژی</button>
   <button onclick="call('/kpi')">KPI در مقابل طراحی</button>
-  <button onclick="call('/ingest','POST')">بارگذاری پوشه داده</button>
 </nav>
 <main>
+  <div class="card">
+    <h3>ورود پوشه داده‌ها و اسناد فرآیند</h3>
+    <p style="font-size:.85rem;color:#94a3b8">
+      مسیر پوشه داده‌های فرآیندی (DCS، پارکت انرژی، اکسل تجهیزات و LAB) را وارد کنید.
+      پوشه اسناد فرآیند (kb.json، دستورالعمل‌ها، PDF، Word) اختیاری است؛ اگر در همان پوشه داده باشند، خودکار خوانده می‌شوند.
+    </p>
+    <input id="datafolder" style="width:80%;direction:ltr" placeholder="C:\Users\...\data u600">
+    <input id="docfolder" style="width:80%;direction:ltr;margin-top:.4rem" placeholder="C:\...\process document (اختیاری)">
+    <br><button onclick="ingest()" style="margin-top:.5rem">بارگذاری داده‌ها و اسناد</button>
+    <pre id="ingest-result"></pre>
+  </div>
   <div class="card">
     <h3>گفتگو با تیم ایجنت‌ها</h3>
     <input id="q" placeholder="سؤال خود را بنویسید...">
@@ -49,6 +59,26 @@ async function call(url, method='GET'){
       out.innerHTML = '<div class="card">'+toTable(data)+'</div>';
     else out.innerHTML = '<div class="card"><pre>'+JSON.stringify(data,null,2)+'</pre></div>';
   }catch(e){ out.innerHTML = '<div class="card bad">خطا: '+e+'</div>'; }
+}
+async function ingest(){
+  const res = document.getElementById('ingest-result');
+  const folder = document.getElementById('datafolder').value.trim();
+  const documents_folder = document.getElementById('docfolder').value.trim();
+  if(!folder){ res.textContent = 'مسیر پوشه داده را وارد کنید.'; return; }
+  res.textContent = 'در حال خواندن فایل‌ها ... (بسته به حجم داده ممکن است دقیقه‌ای طول بکشد)';
+  try{
+    const r = await fetch('/ingest',{method:'POST',headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({folder: folder, documents_folder: documents_folder || null})});
+    const data = await r.json();
+    if(!r.ok){ res.textContent = 'خطا: ' + (data.detail || JSON.stringify(data)); return; }
+    let msg = 'انجام شد:\n' +
+      '  فایل‌های خوانده‌شده: ' + data.files_seen + '\n' +
+      '  ردیف داده فرآیندی: ' + data.rows.toLocaleString() + '\n' +
+      '  قطعات هسته دانش (اسناد): ' + data.chunks;
+    if(data.errors && data.errors.length) msg += '\n  خطاها:\n  ' + data.errors.slice(0,10).join('\n  ');
+    msg += '\n\nاکنون می‌توانید لاگ‌شیت، ناهنجاری، موازنه، KPI و مدل‌سازی را اجرا کنید.';
+    res.textContent = msg;
+  }catch(e){ res.textContent = 'خطا: ' + e; }
 }
 async function ask(){
   const q = document.getElementById('q').value;

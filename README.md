@@ -13,8 +13,13 @@ petrochemical **Unit 600**, built bottom-up from real process data.
 run.bat "C:\Users\...\data u600"   &REM ingest + dashboard
 run.bat                             &REM dashboard only
 ```
-The batch file creates a virtual environment, installs requirements, ingests
-the data folder and opens the dashboard at http://127.0.0.1:8000.
+The batch file creates a virtual environment, installs requirements, asks for
+(or takes as argument) the data folder, ingests **both the process data and
+the process documents** found there, and opens the dashboard at
+http://127.0.0.1:8000.
+
+You can also enter the data folder path directly in the dashboard
+("ورود پوشه داده‌ها و اسناد فرآیند" card) — no restart needed.
 
 **Manual / دستی:**
 ```bash

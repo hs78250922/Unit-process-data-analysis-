@@ -16,7 +16,13 @@ from ..equipment import tag_section
 def _load_rows(result, rec, store: Store, stats: dict, log):
     if not rec.source:
         rec.source = "U600"
-    result["section"] = result["tag"].map(lambda t: tag_section(t, rec))
+    mapped = result["tag"].map(lambda t: tag_section(t, rec))
+    if "section" in result.columns:
+        existing = result["section"].astype("string").str.strip()
+        result["section"] = existing.where(
+            existing.notna() & existing.ne(""), mapped)
+    else:
+        result["section"] = mapped
     target = "energy_data" if rec.source == "ENERGY_PARQUET" else "process_data"
     if target == "energy_data":
         store.insert_energy(result)
@@ -27,8 +33,10 @@ def _load_rows(result, rec, store: Store, stats: dict, log):
 
 
 def _load_chunks(result, rec, store: Store, stats: dict, log):
-    for ch in result:
-        ch.setdefault("chunk_id", f"{Path(rec.path).stem}#{stats['chunks']}")
+    source = Path(rec.path).name
+    for i, ch in enumerate(result):
+        ch.setdefault("chunk_id", f"{Path(rec.path).stem}#{i}")
+    store.con.execute("DELETE FROM knowledge WHERE source = ?", [source])
     store.con.executemany(
         "INSERT INTO knowledge VALUES (?, ?, ?, ?)",
         [(c.get("chunk_id"), c.get("source", ""), c.get("title", ""),

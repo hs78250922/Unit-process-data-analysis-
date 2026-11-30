@@ -18,10 +18,7 @@ STANDARD_SCHEMA = ("timestamp", "tag", "value", "quality", "section")
 DEFAULT_OPC_GOOD = 192
 
 # OPC quality codes considered "good"
-GOOD_QUALITY = {192, 197, 0}
-# Quality codes that indicate bad / suspicious values
-BAD_QUALITY = {0 - 1} | set(range(64, 192)) | set(range(200, 256))
-BAD_QUALITY.discard(0)
+GOOD_QUALITY = {192, 197}
 
 
 @dataclass

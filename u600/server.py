@@ -1,6 +1,8 @@
 """FastAPI server exposing every subsystem of the Unit 600 program."""
 from __future__ import annotations
 
+import math
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -9,11 +11,11 @@ from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
 from .agents import ManagerAgent
-from .balance import check_balances
+from .balance import BALANCE_CONFIG, check_balances
 from .db.store import Store
 from .equipment import build_all_log_sheets, build_registry, unit_boundary
 from .ingest.pipeline import ingest_folder, refresh_folder
-from .kpi import compute_kpis, energy_production_curve
+from .kpi import DESIGN_CONFIG, compute_kpis, energy_production_curve
 from .knowledge import KnowledgeCore
 from .modeling import MODEL_KINDS, cluster_regimes, train_models
 from .quality import anomaly_report, flag_anomalies
@@ -25,8 +27,19 @@ STATE: dict = {"store": None, "data_root": None, "kb": None, "manager": None,
                "chat": []}
 
 
+def _jsonable(df: pd.DataFrame):
+    """DataFrame rows with NaN replaced by None so FastAPI can serialize."""
+    def clean(v):
+        if isinstance(v, float) and math.isnan(v):
+            return None
+        return v
+    return [{k: clean(v) for k, v in row.items()}
+            for row in df.to_dict("records")]
+
+
 def init_state(data_root: str | None, db_path: str | None = None):
     from .config import Paths
+    data_root = data_root or os.environ.get("U600_DATA_ROOT")
     paths = Paths(root=Path(data_root or Path.cwd()))
     db = Path(db_path) if db_path else paths.db
     store = Store(db)
@@ -38,6 +51,7 @@ def init_state(data_root: str | None, db_path: str | None = None):
 
 class IngestBody(BaseModel):
     folder: str | None = None
+    documents_folder: str | None = None
 
 
 class TrainBody(BaseModel):
@@ -69,11 +83,41 @@ def index():
 
 @app.post("/ingest")
 def ingest(body: IngestBody = None):
-    folder = body.folder if body and body.folder else STATE.get("data_root")
-    if not folder:
-        raise HTTPException(400, "no data folder configured")
+    """Ingest the process-data folder and (optionally) a separate
+    process-documents folder. Both are scanned; process files land in the
+    DuckDB data tables and documents (json/md/docx/pdf) in the knowledge
+    core."""
+    folders = []
+    if body is not None:
+        for f in (body.folder, body.documents_folder):
+            if f and f.strip() and f not in folders:
+                folders.append(f.strip())
+    if not folders and STATE.get("data_root"):
+        folders = [STATE["data_root"]]
+    if not folders:
+        raise HTTPException(
+            400,
+            "مسیر پوشه داده وارد نشده است — در داشبورد مسیر پوشه را وارد کنید "
+            "یا هنگام اجرا پوشه را به run.bat بدهید.",
+        )
+    if not STATE.get("store"):
+        init_state(STATE.get("data_root"))
     store = STATE["store"]
-    return ingest_folder(folder, store)
+    total = {"folders": folders, "rows": 0, "chunks": 0,
+             "files_seen": 0, "errors": []}
+    for folder in folders:
+        if not Path(folder).exists():
+            total["errors"].append(f"folder not found: {folder}")
+            continue
+        stats = ingest_folder(folder, store)
+        total["rows"] += stats["rows"]
+        total["chunks"] += stats["chunks"]
+        total["files_seen"] += stats["files_seen"]
+        total["errors"].extend(stats["errors"])
+    STATE["data_root"] = folders[0]
+    STATE["kb"] = KnowledgeCore.from_store(store)
+    STATE["manager"] = ManagerAgent(store, STATE["kb"])
+    return total
 
 
 @app.post("/refresh")
@@ -94,7 +138,7 @@ def status():
 @app.get("/equipment")
 def equipment():
     reg = build_registry(STATE["store"].tags())
-    return reg.to_dict("records")
+    return _jsonable(reg)
 
 
 @app.get("/equipment/boundary")
@@ -113,13 +157,14 @@ def anomalies():
     long = STATE["store"].query(
         "SELECT timestamp, tag, value, quality, section FROM process_data")
     flagged = flag_anomalies(long)
-    return anomaly_report(flagged).to_dict("records")
+    return _jsonable(anomaly_report(flagged))
 
 
 @app.get("/balances")
-def balances(config: str = "balance_config.json", freq: str = "1D"):
-    df = check_balances(STATE["store"], config_path=config, freq=freq)
-    return df.to_dict("records")
+def balances(config: str | None = None, freq: str = "1D"):
+    cfg = Path(config) if config and Path(config).exists() else BALANCE_CONFIG
+    df = check_balances(STATE["store"], config_path=cfg, freq=freq)
+    return _jsonable(df)
 
 
 @app.post("/train")
@@ -134,7 +179,7 @@ def train(body: TrainBody):
     reg = [{"kind": k, "target": body.target,
             "features": ",".join(body.features),
             "metrics_json": str(v["metrics"]),
-            "trained_at": pd.Timestamp.utcnow().tz_localize(None)}
+            "trained_at": pd.Timestamp.now()}
            for k, v in results.items()]
     if reg:
         STATE["store"].con.executemany(
@@ -150,7 +195,7 @@ def train(body: TrainBody):
 @app.get("/cluster")
 def cluster(tags: str, n_clusters: int = 3):
     feature_tags = [t.strip() for t in tags.split(",") if t.strip()]
-    wide = STATE["store"].wide(freq="1h")
+    wide = STATE["store"].wide_all(freq="1h")
     df = cluster_regimes(wide, feature_tags, n_clusters=n_clusters)
     if df.empty:
         return {"regimes": []}
@@ -187,9 +232,10 @@ def predict(body: PredictBody):
 
 
 @app.get("/kpi")
-def kpi(config: str = "design_conditions.json"):
-    df = compute_kpis(STATE["store"], design_path=config)
-    return df.to_dict("records")
+def kpi(config: str | None = None):
+    cfg = Path(config) if config and Path(config).exists() else DESIGN_CONFIG
+    df = compute_kpis(STATE["store"], design_path=cfg)
+    return _jsonable(df)
 
 
 @app.get("/kpi/energy-production")

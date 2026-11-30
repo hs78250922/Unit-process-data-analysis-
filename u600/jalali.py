@@ -96,7 +96,7 @@ def jalali_day_number_to_jalali(jdn: int):
     else:
         jy -= 1
         k += 179
-        if _jal_cal(jy)[0] == 1:
+        if leap == 1:
             k += 1
     return jy, 7 + _div(k, 30), (k % 30) + 1
 
