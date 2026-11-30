@@ -11,6 +11,23 @@ def test_kpi(store):
     assert {"kpi", "current", "design", "deviation_pct"}.issubset(df.columns)
 
 
+def test_kpi_energy_only(tmp_path):
+    from u600.db.store import Store
+    s = Store(tmp_path / "energy.duckdb")
+    ts = pd.date_range("2024-01-01", periods=48, freq="1h")
+    s.insert_energy(pd.DataFrame({
+        "timestamp": ts,
+        "tag": "ENERGY|TOTAL",
+        "value": np.full(len(ts), 100.0),
+        "quality": 192,
+        "section": "ENERGY",
+    }))
+    df = compute_kpis(s)
+    s.close()
+    row = df[df["kpi"] == "energy_consumption"].iloc[0]
+    assert row["current"] is not None and np.isclose(row["current"], 100.0)
+
+
 def test_energy_production_curve():
     rng = np.random.default_rng(1)
     ts = pd.date_range("2024-01-01", periods=100, freq="1D")

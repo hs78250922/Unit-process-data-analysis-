@@ -108,7 +108,9 @@ class ManagerAgent:
         ("data_analyst", ("data", "داده", "anomal", "ناهنجار", "trend", "روند",
                           "query", "جدول", "series")),
         ("process_engineer", ("equipment", "تجهیز", "balance", "موازنه", "tag",
-                              "تگ", "logshe", "لاگ", "کمپرسور", "برج")),
+                              "تگ", "logshe", "لاگ", "کمپرسور", "برج",
+                              "compressor", "pump", "tower", "column",
+                              "exchanger", "pmp", "twr")),
         ("knowledge_core", ()),
     ]
 
