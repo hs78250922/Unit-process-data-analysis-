@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+db/
+*.duckdb
+*.duckdb.wal
+models/*.pkl
+reports/
+.u600_ingest_state.json
+.ipynb_checkpoints/

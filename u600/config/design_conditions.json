@@ -1,0 +1,5 @@
+{
+  "energy_consumption": {"tag": "ENERGY|TOTAL", "design": 120.0, "unit": "MW", "direction": "lower"},
+  "production": {"tag": "FIC-60010", "design": 41.0, "unit": "t/h", "direction": "higher"},
+  "compressor_discharge_pressure": {"tag": "PIC-60030", "design": 12.5, "unit": "barg", "direction": "lower"}
+}

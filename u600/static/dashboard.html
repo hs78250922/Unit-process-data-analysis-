@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>Unit 600 - داشبورد داده‌های فرآیندی</title>
+<style>
+  body{font-family:Tahoma,Vazirmatn,sans-serif;margin:0;background:#0f172a;color:#e2e8f0}
+  header{background:#1a5276;padding:1rem 2rem;display:flex;justify-content:space-between;align-items:center}
+  h1{font-size:1.2rem;margin:0}
+  nav{display:flex;gap:.5rem;flex-wrap:wrap;padding:1rem 2rem;background:#0b1220}
+  nav button{background:#1e293b;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:.5rem 1rem;cursor:pointer}
+  main{padding:1rem 2rem}
+  table{border-collapse:collapse;width:100%;margin:1rem 0;font-size:.85rem}
+  td,th{border:1px solid #334155;padding:4px 8px;text-align:right}
+  th{background:#1e293b}
+  .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:1rem;margin:1rem 0}
+  .bad{color:#f87171}
+  pre{white-space:pre-wrap;background:#0b1220;padding:1rem;border-radius:8px;direction:ltr;text-align:left}
+  input{padding:.4rem;border-radius:6px;border:1px solid #334155;background:#0b1220;color:#e2e8f0;width:60%}
+</style>
+</head>
+<body>
+<header><h1>Unit 600 — داشبورد داده‌های فرآیندی</h1><span>API</span></header>
+<nav>
+  <button onclick="call('/status')">وضعیت پایگاه داده</button>
+  <button onclick="call('/equipment')">تجهیزات شناسایی‌شده</button>
+  <button onclick="call('/anomalies')">گزارش ناهنجاری</button>
+  <button onclick="call('/balances')">موازنه جرم و انرژی</button>
+  <button onclick="call('/kpi')">KPI در مقابل طراحی</button>
+  <button onclick="call('/ingest','POST')">بارگذاری پوشه داده</button>
+</nav>
+<main>
+  <div class="card">
+    <h3>گفتگو با تیم ایجنت‌ها</h3>
+    <input id="q" placeholder="سؤال خود را بنویسید...">
+    <button onclick="ask()">ارسال</button>
+    <pre id="answer"></pre>
+  </div>
+  <div id="out"></div>
+</main>
+<script>
+async function call(url, method='GET'){
+  const out = document.getElementById('out');
+  out.innerHTML = '<div class="card">در حال اجرا ...</div>';
+  try{
+    const r = await fetch(url, {method});
+    const data = await r.json();
+    if(Array.isArray(data) && data.length && typeof data[0]==='object')
+      out.innerHTML = '<div class="card">'+toTable(data)+'</div>';
+    else out.innerHTML = '<div class="card"><pre>'+JSON.stringify(data,null,2)+'</pre></div>';
+  }catch(e){ out.innerHTML = '<div class="card bad">خطا: '+e+'</div>'; }
+}
+async function ask(){
+  const q = document.getElementById('q').value;
+  const r = await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
+  const data = await r.json();
+  document.getElementById('answer').textContent = (data.routed_to? '[ایجنت: '+data.routed_to+']\n':'') + (data.answer||'');
+}
+function toTable(rows){
+  const cols = Object.keys(rows[0]);
+  let h = '<table><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>';
+  for(const r of rows.slice(0,100)){
+    h += '<tr>'+cols.map(c=>{let v=r[c]; if(v===true)v='OK'; if(v===false)v='X'; return '<td>'+v+'</td>';}).join('')+'</tr>';
+  }
+  return h+'</table>';
+}
+</script>
+</body>
+</html>
